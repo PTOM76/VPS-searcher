@@ -323,7 +323,8 @@ p#next_birth {
 	div.video-item {
 		width: 320px;
 		max-width: 100%;
-		margin: 3px 3px 16px 3px;
+		/* 右側だけに余白が残らないよう、中央に置く */
+		margin: 3px auto 16px auto;
 	}
 
 	div.video-item div.video-thumb {
