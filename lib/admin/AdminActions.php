@@ -71,6 +71,7 @@ class AdminActions {
     private function refresh(bool $full): string {
         set_time_limit(0);
         refreshPlaylists($full);
+        ThumbText::updateNew();
         return $this->text['data_updated'];
     }
 
@@ -78,7 +79,9 @@ class AdminActions {
         if ($url === '' || !in_array($type, ['vps', 'material'], true)) return $this->text['failed'];
 
         set_time_limit(0);
-        return $this->result(addAdminEntry($url, $type), 'data_added');
+        $added = addAdminEntry($url, $type);
+        if ($added) ThumbText::updateNew();
+        return $this->result($added, 'data_added');
     }
 
     /** サムネイルを取得してハッシュを計算する。件数が多いので、1回の操作では時間の上限まで進める */

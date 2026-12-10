@@ -1,6 +1,8 @@
 <?php
 // lib/admin/Duplicates.php
 
+require_once __DIR__ . '/../Thumbnail.php';
+
 /**
  * タイトルやサムネイルが一致する動画を探す (管理画面の「重複」タブ)
  */
@@ -94,7 +96,7 @@ class Duplicates {
             if (array_key_exists($id, $hashes)) continue;
             if (microtime(true) > $deadline) break;
 
-            $image = self::thumbnail($id, $data);
+            $image = Thumbnail::fetch($id, $data);
             // 取得できなかった動画も記録し、次回から飛ばす
             $hashes[$id] = $image === null ? false : self::dHash($image);
             $done++;
@@ -118,25 +120,6 @@ class Duplicates {
             if (count($ids) >= 2 && !isset($ignored[self::groupKey($ids)])) $result[] = $ids;
         }
         return $result;
-    }
-
-    /** ニコニコ動画と bilibili は保存済みのサムネイル、YouTube は取得する */
-    private static function thumbnail(string $id, array $data): ?string {
-        if (($data['is_nicovideo'] ?? false) === true || ($data['is_bilibili'] ?? false) === true) {
-            $file = FilePaths::CACHE_THUMB_DIR . $id . '.jpg';
-            return is_file($file) ? file_get_contents($file) : null;
-        }
-        $ch = curl_init('https://i.ytimg.com/vi/' . rawurlencode($id) . '/mqdefault.jpg');
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_TIMEOUT, 10);
-        // 本番サーバは CA 証明書で検証が通らないため、NicoVideo と同じく検証を切る
-        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-        curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
-        $body = curl_exec($ch);
-        $status = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
-        // 削除済みの動画は 404 で灰色の画像が返る。同じ画像として一致させないよう除く
-        return ($body === false || $status !== 200) ? null : $body;
     }
 
     /** 9x8 に縮小した濃淡の、横に隣り合う画素の大小を 64 ビットにしたもの */

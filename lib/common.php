@@ -5,6 +5,7 @@ require_once __DIR__ . '/error_handler.php';
 require_once __DIR__ . '/YoutubeVideo.php';
 require_once __DIR__ . '/NicoVideo.php';
 require_once __DIR__ . '/BiliVideo.php';
+require_once __DIR__ . '/ThumbText.php';
 
 /**
  * アナリティクス処理
@@ -47,7 +48,10 @@ function refreshPlaylists(bool $full = false): void {
  * @return void
  */
 function handlePlaylistAPI(): void {
-    if (isset($_GET[getSecretValue('PASS')])) refreshPlaylists();
+    if (!isset($_GET[getSecretValue('PASS')])) return;
+    refreshPlaylists();
+    // 新しく追加された動画のサムネイルの文字を読み取る (閲覧時の更新では閲覧者を待たせないため行わない)
+    ThumbText::updateNew();
 }
 
 /**
@@ -900,9 +904,10 @@ function normalizeSearchText($text) {
     return mb_strtolower(mb_convert_kana(kan2num((string)$text), "Hc"));
 }
 
-// 動画ごとの検索対象テキスト(正規化済み)を返す
-function buildSearchTexts($data) {
+// 動画ごとの検索対象テキスト(正規化済み)を返す。thumb はサムネイルから読み取った文字で、説明文と一緒に照合する
+function buildSearchTexts($data, $id = null) {
     return [
+        'thumb' => $id === null ? '' : normalizeSearchText(ThumbText::of((string)$id)),
         'title' => normalizeSearchText($data['title'] ?? ''),
         'expl' => normalizeSearchText($data['description'] ?? ''),
         'author' => normalizeSearchText($data['channelTitle'] ?? ''),
@@ -915,10 +920,10 @@ function buildSearchTexts($data) {
  * 元ファイルの更新日時・サイズ、または正規化の版が変わったら作り直す
  */
 function loadSearchTextCache($sourceFile, $index) {
-    $version = 1; // 正規化の処理を変えたら上げる
+    $version = 2; // 正規化の処理を変えたら上げる
     $cacheDir = dirname($sourceFile) . '/../cache';
     $cacheFile = $cacheDir . '/search_' . basename($sourceFile, '.json') . '.ser';
-    $key = $version . ':' . filemtime($sourceFile) . ':' . filesize($sourceFile);
+    $key = $version . ':' . filemtime($sourceFile) . ':' . filesize($sourceFile) . ':' . ThumbText::version();
 
     if (is_file($cacheFile)) {
         $cached = @unserialize(file_get_contents($cacheFile), ['allowed_classes' => false]);
@@ -929,7 +934,7 @@ function loadSearchTextCache($sourceFile, $index) {
 
     $texts = [];
     foreach ($index as $id => $data) {
-        $texts[$id] = buildSearchTexts($data);
+        $texts[$id] = buildSearchTexts($data, $id);
     }
 
     // 書き込みに失敗しても検索は続ける。途中の内容を読ませないよう、一時ファイルから置き換える
@@ -976,10 +981,11 @@ function filterVideos($index, $queryParams, $searchTexts = []) {
     foreach ($index as $id => $data) {
         $continue = false;
         if (count($normalizedWords) > 0) {
-            $texts = $searchTexts[$id] ?? buildSearchTexts($data);
+            $texts = $searchTexts[$id] ?? buildSearchTexts($data, $id);
             $haystacks = [];
             if ($useTitle) $haystacks[] = $texts['title'];
             if ($useExpl) $haystacks[] = $texts['expl'];
+            if ($useExpl && ($texts['thumb'] ?? '') !== '') $haystacks[] = $texts['thumb'];
             if ($useAuthor) $haystacks[] = $texts['author'];
             if ($useTag) $haystacks[] = $texts['tag'];
         }
