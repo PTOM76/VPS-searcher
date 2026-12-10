@@ -493,8 +493,13 @@ function generateFavoriteButton($videoId, $title, $thumbnailUrl, $currentUser) {
     // 非ログイン時は localStorage に保存する。状態は main.js が読み込み後に反映する
     $is_favorite = false;
     if ($currentUser) {
-        require_once __DIR__ . '/../lib/auth.php';
-        $is_favorite = Auth::isFavorite($currentUser['id'], $videoId);
+        // お気に入り一覧は1回の表示につき1回だけ読む
+        static $favoriteIds = [];
+        if (!isset($favoriteIds[$currentUser['id']])) {
+            require_once __DIR__ . '/../lib/auth.php';
+            $favoriteIds[$currentUser['id']] = array_flip(array_map('strval', array_column(Auth::getFavorites($currentUser['id']), 'video_id')));
+        }
+        $is_favorite = isset($favoriteIds[$currentUser['id']][(string)$videoId]);
     }
     $favorite_class = $is_favorite ? 'favorited' : '';
     $favorite_text = $is_favorite ? '★' : '☆';
@@ -767,14 +772,23 @@ function renderSearchForm($lang, $queryParams, $isMatrix = false) {
 /**
  * データインデックスを読み込み、並び替えを行う
  */
-function loadAndSortIndex($queryParams, $isMatrix = false) {
+function loadAndSortIndex($queryParams, $isMatrix = false, &$indexCount = null, &$searchTexts = null) {
     $dataPath = $isMatrix ? '../' . FilePaths::DATA_DIR : FilePaths::DATA_DIR;
     
     $index = [];
+    $indexCount = null;
+    $searchTexts = [];
+    $sourceFile = null;
     if (isset($queryParams['ai_class']) && $queryParams['ai_class'] == "1" && file_exists($dataPath . "ai_index.json")) {
-        $index = json_decode(file_get_contents($dataPath . "ai_index.json"), true);
+        $sourceFile = $dataPath . "ai_index.json";
     } elseif (file_exists($dataPath . "index.json")) {
-        $index = json_decode(file_get_contents($dataPath . "index.json"), true);
+        $sourceFile = $dataPath . "index.json";
+    }
+    if ($sourceFile !== null) {
+        $index = json_decode(file_get_contents($sourceFile), true);
+        // ページ数の計算は index.json の件数を使う。読み込んだのが index.json なら読み直さない
+        if ($sourceFile === $dataPath . "index.json") $indexCount = is_array($index) ? count($index) : 0;
+        if (!empty($queryParams['q']) && is_array($index)) $searchTexts = loadSearchTextCache($sourceFile, $index);
     }
 
     // 削除された動画を除外
@@ -836,10 +850,58 @@ function loadAndSortIndex($queryParams, $isMatrix = false) {
     return $index;
 }
 
+// 検索の比較用の正規化(漢数字→数字、全角→半角、カタカナ→ひらがな、小文字化)
+function normalizeSearchText($text) {
+    return mb_strtolower(mb_convert_kana(kan2num((string)$text), "Hc"));
+}
+
+// 動画ごとの検索対象テキスト(正規化済み)を返す
+function buildSearchTexts($data) {
+    return [
+        'title' => normalizeSearchText($data['title'] ?? ''),
+        'expl' => normalizeSearchText($data['description'] ?? ''),
+        'author' => normalizeSearchText($data['channelTitle'] ?? ''),
+        'tag' => normalizeSearchText(implode(",", $data['tags'] ?? [])),
+    ];
+}
+
+/**
+ * 正規化済みの検索対象テキストを、元ファイルと同じ階層の ../cache/ にキャッシュする。
+ * 元ファイルの更新日時・サイズ、または正規化の版が変わったら作り直す
+ */
+function loadSearchTextCache($sourceFile, $index) {
+    $version = 1; // 正規化の処理を変えたら上げる
+    $cacheDir = dirname($sourceFile) . '/../cache';
+    $cacheFile = $cacheDir . '/search_' . basename($sourceFile, '.json') . '.ser';
+    $key = $version . ':' . filemtime($sourceFile) . ':' . filesize($sourceFile);
+
+    if (is_file($cacheFile)) {
+        $cached = @unserialize(file_get_contents($cacheFile), ['allowed_classes' => false]);
+        if (is_array($cached) && ($cached['key'] ?? null) === $key && is_array($cached['texts'] ?? null)) {
+            return $cached['texts'];
+        }
+    }
+
+    $texts = [];
+    foreach ($index as $id => $data) {
+        $texts[$id] = buildSearchTexts($data);
+    }
+
+    // 書き込みに失敗しても検索は続ける。途中の内容を読ませないよう、一時ファイルから置き換える
+    if (is_dir($cacheDir) || @mkdir($cacheDir, 0755, true)) {
+        $tmp = $cacheFile . '.' . getmypid() . '.tmp';
+        if (@file_put_contents($tmp, serialize(['key' => $key, 'texts' => $texts])) !== false) {
+            if (!@rename($tmp, $cacheFile)) @unlink($tmp);
+        }
+    }
+    return $texts;
+}
+
 /**
  * 検索フィルタリングを行う
+ * @param array $searchTexts loadAndSortIndex が返す正規化済みテキスト。無い動画はその場で正規化する
  */
-function filterVideos($index, $queryParams) {
+function filterVideos($index, $queryParams, $searchTexts = []) {
     $words = [];
     if (!empty($queryParams['q'])) {
         // 空白(全角含む)で単語に分割する。" で囲まれたフレーズは1つの単語として扱う
@@ -852,10 +914,7 @@ function filterVideos($index, $queryParams) {
         }
     }
 
-    // 比較用の正規化(漢数字→数字、全角→半角、カタカナ→ひらがな、小文字化)
-    $normalize = function ($text) {
-        return mb_strtolower(mb_convert_kana(kan2num((string)$text), "Hc"));
-    };
+    $normalize = 'normalizeSearchText';
     // 各単語の検索候補(ローマ字のみの単語は、ひらがなに変換した語も候補にする)
     $normalizedWords = array_map(function ($word) use ($normalize) {
         $candidates = [$normalize($word)];
@@ -872,11 +931,12 @@ function filterVideos($index, $queryParams) {
     foreach ($index as $id => $data) {
         $continue = false;
         if (count($normalizedWords) > 0) {
+            $texts = $searchTexts[$id] ?? buildSearchTexts($data);
             $haystacks = [];
-            if ($useTitle) $haystacks[] = $normalize($data['title'] ?? '');
-            if ($useExpl) $haystacks[] = $normalize($data['description'] ?? '');
-            if ($useAuthor) $haystacks[] = $normalize($data['channelTitle'] ?? '');
-            if ($useTag) $haystacks[] = $normalize(implode(",", $data['tags'] ?? []));
+            if ($useTitle) $haystacks[] = $texts['title'];
+            if ($useExpl) $haystacks[] = $texts['expl'];
+            if ($useAuthor) $haystacks[] = $texts['author'];
+            if ($useTag) $haystacks[] = $texts['tag'];
         }
         foreach ($normalizedWords as $candidates) {
             $found = false;
@@ -1042,10 +1102,10 @@ function processVideoSearch($lang, $currentUser, $isMatrix = false) {
     renderSearchForm($lang, $queryParams, $isMatrix);
 
     // データを読み込み、並び替え
-    $index = loadAndSortIndex($queryParams, $isMatrix);
+    $index = loadAndSortIndex($queryParams, $isMatrix, $indexCount, $searchTexts);
 
     // フィルタリング
-    $filtered = filterVideos($index, $queryParams);
+    $filtered = filterVideos($index, $queryParams, $searchTexts);
 
     // ページネーション処理
     $c = $view_c = 0;
@@ -1070,7 +1130,9 @@ function processVideoSearch($lang, $currentUser, $isMatrix = false) {
     // ページネーション生成
     $dataPath = $isMatrix ? '../' . FilePaths::DATA_DIR : FilePaths::DATA_DIR;
     $page_count = 0;
-    if (file_exists($dataPath . "index.json")) {
+    if ($indexCount !== null) {
+        $page_count = $indexCount;
+    } elseif (file_exists($dataPath . "index.json")) {
         $page_count = count(json_decode(file_get_contents($dataPath . "index.json"), true));
     }
 
