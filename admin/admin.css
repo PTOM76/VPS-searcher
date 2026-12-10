@@ -14,3 +14,28 @@
 	text-align: left;
 	vertical-align: top;
 }
+
+/* 重複タブ */
+.duplicate-group {
+	border: 1px solid var(--border-color);
+	padding: 8px;
+	margin: 10px 0;
+}
+
+.duplicate-items {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+	margin-bottom: 6px;
+}
+
+.duplicate-item {
+	width: 240px;
+}
+
+.duplicate-player img {
+	width: 240px;
+	height: 135px;
+	object-fit: cover;
+	cursor: pointer;
+}

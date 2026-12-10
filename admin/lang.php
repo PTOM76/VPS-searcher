@@ -13,6 +13,7 @@ $_adminLang['ja'] = [
 
     'tab_reports' => '通報',
     'tab_blacklist' => 'ブラックリスト',
+    'tab_duplicates' => '重複',
     'tab_data' => 'データ',
     'tab_users' => 'ユーザー',
     'tab_stats' => '統計',
@@ -76,4 +77,19 @@ $_adminLang['ja'] = [
     'user_deleted' => 'ユーザーを削除しました',
     'user_self' => '(自分)',
     'confirm' => '実行しますか？',
+
+    'duplicate_help' => 'タイトルまたはサムネイルが一致する動画です。サムネイルをクリックすると再生できます。不要な動画はブラックリストに追加してください。',
+    'duplicate_title' => 'タイトルが一致する動画',
+    'duplicate_thumb' => 'サムネイルが一致する動画',
+    'duplicate_none' => '一致する動画はありません。',
+    'duplicate_groups' => '%d組',
+    'duplicate_hash_status' => 'サムネイルの解析: 未解析 %d件',
+    'duplicate_hash_button' => 'サムネイルを解析する',
+    'duplicate_hash_help' => '1回の操作で約25秒分を解析します。未解析が0件になるまで繰り返してください。',
+    'duplicate_hash_updated' => 'サムネイルを%d件解析しました (未解析 %d件)',
+    'duplicate_no_gd' => 'サーバの PHP で GD 拡張が有効でないため、サムネイルを解析できません。',
+    'duplicate_ignore_button' => '問題なし',
+    'duplicate_ignore_confirm' => 'この組を今後表示しないようにしますか？',
+    'duplicate_ignored' => '今後表示しないようにしました',
+    'duplicate_blacklist_confirm' => 'この動画をブラックリストに追加しますか？',
 ];

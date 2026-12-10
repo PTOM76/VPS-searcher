@@ -3,6 +3,7 @@
 
 require_once __DIR__ . '/TextRecordDirectory.php';
 require_once __DIR__ . '/Blacklist.php';
+require_once __DIR__ . '/Duplicates.php';
 
 /**
  * 管理画面の POST 操作。どれも結果の文言 (管理画面の言語キーで引いたもの) を返す
@@ -45,6 +46,8 @@ class AdminActions {
             case 'queue_approve': return $this->approveQueue($target);
             case 'queue_reject': return $this->result(self::queue()->delete($target), 'queue_rejected');
             case 'user_delete': return $this->deleteUser($target);
+            case 'duplicate_hash_update': return $this->updateThumbHashes();
+            case 'duplicate_ignore': return $this->result(Duplicates::ignore($target), 'duplicate_ignored');
         }
         return $this->text['failed'];
     }
@@ -76,6 +79,15 @@ class AdminActions {
 
         set_time_limit(0);
         return $this->result(addAdminEntry($url, $type), 'data_added');
+    }
+
+    /** サムネイルを取得してハッシュを計算する。件数が多いので、1回の操作では時間の上限まで進める */
+    private function updateThumbHashes(): string {
+        if (!Duplicates::isGdAvailable()) return $this->text['duplicate_no_gd'];
+        set_time_limit(60);
+        $videos = Duplicates::videos();
+        $done = Duplicates::updateHashes($videos);
+        return sprintf($this->text['duplicate_hash_updated'], $done, Duplicates::countUnhashed($videos));
     }
 
     /** 自分を消すと管理画面から締め出されるので、画面側で隠すだけでなくここでも止める */
