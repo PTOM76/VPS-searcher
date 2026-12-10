@@ -22,15 +22,66 @@ function openSpMenu() {
     }
 }
 
+// 非ログイン時のお気に入り。ブラウザの localStorage に保存する
+var LocalFavorites = {
+    KEY: 'guestFavorites',
+    list: function () {
+        try {
+            var items = JSON.parse(localStorage.getItem(this.KEY) || '[]');
+            return Array.isArray(items) ? items : [];
+        } catch (e) {
+            return [];
+        }
+    },
+    save: function (items) {
+        localStorage.setItem(this.KEY, JSON.stringify(items));
+    },
+    has: function (videoId) {
+        return this.list().some(function (fav) { return fav.video_id === videoId; });
+    },
+    add: function (videoId, title, thumbnail) {
+        var items = this.list();
+        if (items.some(function (fav) { return fav.video_id === videoId; })) return;
+        var d = new Date();
+        var pad = function (n) { return ('0' + n).slice(-2); };
+        items.push({
+            video_id: videoId, title: title, description: '', thumbnail: thumbnail,
+            added_at: d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' '
+                + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds())
+        });
+        this.save(items);
+    },
+    remove: function (videoId) {
+        this.save(this.list().filter(function (fav) { return fav.video_id !== videoId; }));
+    }
+};
+
+function setFavoriteButtonState(favoriteBtn, isFavorited) {
+    favoriteBtn.classList.toggle('favorited', isFavorited);
+    favoriteBtn.textContent = isFavorited ? '★' : '☆';
+    favoriteBtn.title = isFavorited ? window.translations.remove_from_favorites : window.translations.add_to_favorites;
+}
+
 // お気に入り機能
 function toggleFavorite(videoId, title, thumbnail) {
-    if (!window.isLoggedIn) {
-        showMessage(window.translations.login_required, 'error');
-        return;
-    }
-    
     const favoriteBtn = document.querySelector(`.favorite-btn[onclick*="${videoId}"]`);
     const isFavorited = favoriteBtn.classList.contains('favorited');
+
+    if (!window.isLoggedIn) {
+        try {
+            if (isFavorited) {
+                LocalFavorites.remove(videoId);
+            } else {
+                LocalFavorites.add(videoId, title, thumbnail);
+            }
+        } catch (e) {
+            showMessage(window.translations.error_occurred, 'error');
+            return;
+        }
+        setFavoriteButtonState(favoriteBtn, !isFavorited);
+        showMessage(isFavorited ? window.translations.removed_from_favorites : window.translations.added_to_favorites, 'success');
+        return;
+    }
     
     const formData = new FormData();
     formData.append('action', isFavorited ? 'remove_favorite' : 'add_favorite');
@@ -46,15 +97,7 @@ function toggleFavorite(videoId, title, thumbnail) {
     .then(response => response.json())
     .then(data => {
         if (data.success) {
-            if (isFavorited) {
-                favoriteBtn.classList.remove('favorited');
-                favoriteBtn.textContent = '☆';
-                favoriteBtn.title = window.translations.add_to_favorites;
-            } else {
-                favoriteBtn.classList.add('favorited');
-                favoriteBtn.textContent = '★';
-                favoriteBtn.title = window.translations.remove_from_favorites;
-            }
+            setFavoriteButtonState(favoriteBtn, !isFavorited);
             showMessage(data.message, 'success');
         } else {
             showMessage(data.message, 'error');
@@ -64,6 +107,56 @@ function toggleFavorite(videoId, title, thumbnail) {
         showMessage(window.translations.error_occurred, 'error');
     });
 }
+
+// main.js と同じ階層にある ajax/action.php の URL (matrix/ 配下のページからも届くようにする)
+var FAVORITE_ACTION_URL = document.currentScript
+    ? new URL('ajax/action.php', document.currentScript.src).href
+    : 'ajax/action.php';
+
+// ログイン後、ブラウザに保存していたお気に入りをアカウントへ移す。
+// 1件ずつ順に送り、サーバが受け付けたもの(既に登録済みを含む)だけをブラウザから消す
+function migrateLocalFavorites() {
+    var pending = LocalFavorites.list();
+    var moved = 0;
+    var next = function () {
+        var favorite = pending.shift();
+        if (!favorite) {
+            if (moved > 0) showMessage(window.translations.added_to_favorites, 'success');
+            return;
+        }
+        var formData = new FormData();
+        formData.append('action', 'add_favorite');
+        formData.append('video_id', favorite.video_id || '');
+        formData.append('title', favorite.title || favorite.video_id || '');
+        formData.append('description', favorite.description || '');
+        formData.append('thumbnail', favorite.thumbnail || '');
+        fetch(FAVORITE_ACTION_URL, { method: 'POST', body: formData })
+            .then(function (response) { return response.json(); })
+            .then(function (data) {
+                // success: false でメッセージが無いのは登録済みの場合
+                if (data.success || !data.message) {
+                    LocalFavorites.remove(favorite.video_id);
+                    if (data.success) moved++;
+                }
+                next();
+            })
+            .catch(function () { /* 通信に失敗した分は残し、次回のページ表示で再試行する */ });
+    };
+    next();
+}
+
+// 非ログイン時は、保存済みのお気に入りをボタンに反映する
+document.addEventListener('DOMContentLoaded', function () {
+    if (window.isLoggedIn) {
+        try {
+            if (LocalFavorites.list().length > 0) migrateLocalFavorites();
+        } catch (e) { /* localStorage が使えない環境では何もしない */ }
+        return;
+    }
+    document.querySelectorAll('.favorite-btn[data-video-id]').forEach(function (btn) {
+        if (LocalFavorites.has(btn.getAttribute('data-video-id'))) setFavoriteButtonState(btn, true);
+    });
+});
 
 // メッセージ表示
 function showMessage(message, type) {

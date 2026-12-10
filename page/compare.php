@@ -118,7 +118,38 @@ $compareText = [
         </div>
 
         <?php if (!Auth::isLoggedIn()): ?>
-            <p><?php echo $lang['compare_login_required']; ?> <a href="?do=login"><?php echo $lang['login']; ?></a></p>
+            <!-- 非ログイン時は localStorage のお気に入りを表示する -->
+            <p id="compare-local-empty" hidden><?php echo $lang['compare_no_favorites']; ?></p>
+            <div class="favorites-grid" id="compare-local-favorites"></div>
+            <script>
+                (function () {
+                    var grid = document.getElementById('compare-local-favorites');
+                    var favorites = LocalFavorites.list().filter(function (fav) {
+                        return /^[A-Za-z0-9_-]{11}$/.test(String(fav.video_id || ''));
+                    });
+                    document.getElementById('compare-local-empty').hidden = favorites.length > 0;
+                    favorites.forEach(function (favorite) {
+                        var link = document.createElement('a');
+                        link.className = 'favorite-item compare-picker-item';
+                        link.style.width = '240px';
+                        link.href = 'javascript:void(0)';
+                        link.addEventListener('click', function () { CompareVideos.add(favorite.video_id); });
+                        var img = document.createElement('img');
+                        img.src = /^https?:\/\//.test(favorite.thumbnail || '') ? favorite.thumbnail : 'https://i.ytimg.com/vi/' + favorite.video_id + '/mqdefault.jpg';
+                        img.alt = '';
+                        img.width = 240;
+                        img.height = 135;
+                        img.style.cssText = 'width:240px;height:135px;object-fit:cover;';
+                        img.loading = 'lazy';
+                        var title = document.createElement('div');
+                        title.className = 'favorite-title';
+                        title.textContent = favorite.title || '';
+                        link.appendChild(img);
+                        link.appendChild(title);
+                        grid.appendChild(link);
+                    });
+                })();
+            </script>
         <?php elseif (empty($compareFavorites)): ?>
             <p><?php echo $lang['compare_no_favorites']; ?></p>
         <?php else: ?>

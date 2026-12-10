@@ -186,6 +186,94 @@ function handleReport($postData, $lang) {
     $notice .= $lang['reported_video'];
 }
 
+// ローマ字だけで書かれた文字列をひらがなに変換する。変換できない文字が残る場合は null を返す
+function romaji2hiragana($str) {
+    static $table = null;
+    if ($table === null) {
+        $table = [
+            'a'=>'あ','i'=>'い','u'=>'う','e'=>'え','o'=>'お',
+            'ka'=>'か','ki'=>'き','ku'=>'く','ke'=>'け','ko'=>'こ',
+            'sa'=>'さ','si'=>'し','shi'=>'し','su'=>'す','se'=>'せ','so'=>'そ',
+            'ta'=>'た','ti'=>'ち','chi'=>'ち','tu'=>'つ','tsu'=>'つ','te'=>'て','to'=>'と',
+            'na'=>'な','ni'=>'に','nu'=>'ぬ','ne'=>'ね','no'=>'の',
+            'ha'=>'は','hi'=>'ひ','hu'=>'ふ','fu'=>'ふ','he'=>'へ','ho'=>'ほ',
+            'ma'=>'ま','mi'=>'み','mu'=>'む','me'=>'め','mo'=>'も',
+            'ya'=>'や','yu'=>'ゆ','yo'=>'よ',
+            'ra'=>'ら','ri'=>'り','ru'=>'る','re'=>'れ','ro'=>'ろ',
+            'la'=>'ら','li'=>'り','lu'=>'る','le'=>'れ','lo'=>'ろ',
+            'wa'=>'わ','wi'=>'うぃ','we'=>'うぇ','wo'=>'を',
+            'ga'=>'が','gi'=>'ぎ','gu'=>'ぐ','ge'=>'げ','go'=>'ご',
+            'za'=>'ざ','zi'=>'じ','ji'=>'じ','zu'=>'ず','ze'=>'ぜ','zo'=>'ぞ',
+            'da'=>'だ','di'=>'ぢ','du'=>'づ','de'=>'で','do'=>'ど',
+            'ba'=>'ば','bi'=>'び','bu'=>'ぶ','be'=>'べ','bo'=>'ぼ',
+            'pa'=>'ぱ','pi'=>'ぴ','pu'=>'ぷ','pe'=>'ぺ','po'=>'ぽ',
+            'va'=>'ゔぁ','vi'=>'ゔぃ','vu'=>'ゔ','ve'=>'ゔぇ','vo'=>'ゔぉ',
+            'fa'=>'ふぁ','fi'=>'ふぃ','fe'=>'ふぇ','fo'=>'ふぉ',
+            'xa'=>'ぁ','xi'=>'ぃ','xu'=>'ぅ','xe'=>'ぇ','xo'=>'ぉ',
+            'xya'=>'ゃ','xyu'=>'ゅ','xyo'=>'ょ','xtu'=>'っ','xtsu'=>'っ',
+            'sha'=>'しゃ','shu'=>'しゅ','she'=>'しぇ','sho'=>'しょ',
+            'cha'=>'ちゃ','chu'=>'ちゅ','che'=>'ちぇ','cho'=>'ちょ',
+            'ja'=>'じゃ','ju'=>'じゅ','je'=>'じぇ','jo'=>'じょ',
+            'tsa'=>'つぁ','thi'=>'てぃ','dhi'=>'でぃ','twu'=>'とぅ','dwu'=>'どぅ',
+        ];
+        // 拗音(きゃ、しゃ など)を追加する
+        $youon = ['k'=>'き','s'=>'し','t'=>'ち','c'=>'ち','n'=>'に','h'=>'ひ','m'=>'み','r'=>'り','l'=>'り',
+                  'g'=>'ぎ','z'=>'じ','j'=>'じ','d'=>'ぢ','b'=>'び','p'=>'ぴ'];
+        foreach ($youon as $c => $kana) {
+            foreach (['a'=>'ゃ','i'=>'ぃ','u'=>'ゅ','e'=>'ぇ','o'=>'ょ'] as $v => $small) {
+                $table[$c . 'y' . $v] = $kana . $small;
+            }
+        }
+    }
+
+    $str = strtolower($str);
+    if (!preg_match('/^[a-z\-]+$/', $str)) return null;
+
+    $result = '';
+    $len = strlen($str);
+    $i = 0;
+    while ($i < $len) {
+        $ch = $str[$i];
+        if ($ch === '-') {
+            $result .= 'ー';
+            $i++;
+            continue;
+        }
+        // 子音の重ね(kka など)は促音にする
+        if ($i + 1 < $len && $ch === $str[$i + 1] && strpos('aiueon', $ch) === false) {
+            $result .= 'っ';
+            $i++;
+            continue;
+        }
+        // nn は、後に母音・y が続けば「ん」+ な行、続かなければ「ん」1文字にする
+        if ($ch === 'n' && $i + 1 < $len && $str[$i + 1] === 'n') {
+            $result .= 'ん';
+            $next = $i + 2 < $len ? $str[$i + 2] : '';
+            $i += ($next !== '' && strpos('aiueoy', $next) !== false) ? 1 : 2;
+            continue;
+        }
+        $matched = false;
+        for ($n = 4; $n >= 1; $n--) {
+            $part = substr($str, $i, $n);
+            if (strlen($part) === $n && isset($table[$part])) {
+                $result .= $table[$part];
+                $i += $n;
+                $matched = true;
+                break;
+            }
+        }
+        if ($matched) continue;
+        // 後に母音・y が続かない n は「ん」にする
+        if ($ch === 'n') {
+            $result .= 'ん';
+            $i++;
+            continue;
+        }
+        return null;
+    }
+    return $result;
+}
+
 function kan2num($str) {
     $str = str_replace("一", "1", $str);
     $str = str_replace("二", "2", $str);
@@ -355,6 +443,7 @@ function renderNavigation($lang, $useLang, $currentUser, $isMatrix = false) {
                     </div>
                 </li>
             <?php else: ?>
+                <li class="pc noborder nav-right"><a href="<?php echo $pathPrefix; ?>?do=favorites<?php echo $useLang !== "ja" ? "&lang=" . $useLang : ""; ?>"><?php echo $lang['favorites']; ?></a></li>
                 <li class="pc noborder nav-right"><a href="<?php echo $pathPrefix; ?>?do=login<?php echo $useLang !== "ja" ? "&lang=" . $useLang : ""; ?>"><?php echo $lang['login']; ?></a></li>
             <?php endif; ?>
 
@@ -375,9 +464,7 @@ function renderMobileMenu($lang, $useLang, $currentUser, $isMatrix = false) {
             <li><a href="<?php echo $pathPrefix; ?>?info"><?php echo $lang['info']; ?></a></li>
             <li><a href="<?php echo $pathPrefix; ?>?compare"><?php echo $lang['compare']; ?></a></li>
             <li><a href="<?php echo $pathPrefix; ?>?post"><?php echo $lang['send_pl']; ?></a></li>
-            <?php if ($currentUser): ?>
-                <li><a href="<?php echo $pathPrefix; ?>?do=favorites<?php echo $useLang !== "ja" ? "&lang=" . $useLang : ""; ?>"><?php echo $lang['favorites']; ?></a></li>
-            <?php endif; ?>
+            <li><a href="<?php echo $pathPrefix; ?>?do=favorites<?php echo $useLang !== "ja" ? "&lang=" . $useLang : ""; ?>"><?php echo $lang['favorites']; ?></a></li>
             <li class="none"><br /></li>
             <li><a href="<?= ($isMatrix ? '../' : './matrix/') . ($useLang === "ja" ? "" : $useLang . ".php"); ?><?= isset($_SERVER['QUERY_STRING']) ? '?' . $_SERVER['QUERY_STRING'] : '' ?>"><?= $isMatrix ? $lang['listview'] : $lang['matrixview'] ?></a></li>
             <li class="none"><br /></li>
@@ -403,12 +490,12 @@ function renderMobileMenu($lang, $useLang, $currentUser, $isMatrix = false) {
 function generateFavoriteButton($videoId, $title, $thumbnailUrl, $currentUser) {
     global $lang;
     
-    if (!$currentUser) {
-        return '';
+    // 非ログイン時は localStorage に保存する。状態は main.js が読み込み後に反映する
+    $is_favorite = false;
+    if ($currentUser) {
+        require_once __DIR__ . '/../lib/auth.php';
+        $is_favorite = Auth::isFavorite($currentUser['id'], $videoId);
     }
-    
-    require_once __DIR__ . '/../lib/auth.php';
-    $is_favorite = Auth::isFavorite($currentUser['id'], $videoId);
     $favorite_class = $is_favorite ? 'favorited' : '';
     $favorite_text = $is_favorite ? '★' : '☆';
     $favorite_title = $is_favorite ? $lang['remove_from_favorites'] : $lang['add_to_favorites'];
@@ -416,7 +503,8 @@ function generateFavoriteButton($videoId, $title, $thumbnailUrl, $currentUser) {
     // タイトルのエスケープ処理（改行、引用符、特殊文字を処理）
     $escaped_title = str_replace(["\n", "\r", "\t", "'", '"', "\\"], ["\\n", "\\r", "\\t", "\\'", '\\"', "\\\\"], $title);
     
-    return "<span class=\"favorite-btn {$favorite_class}\" onclick=\"toggleFavorite('{$videoId}', '{$escaped_title}', '{$thumbnailUrl}')\" title=\"{$favorite_title}\">{$favorite_text}</span>";
+    $data_video_id = htmlspecialchars($videoId, ENT_QUOTES);
+    return "<span class=\"favorite-btn {$favorite_class}\" data-video-id=\"{$data_video_id}\" onclick=\"toggleFavorite('{$videoId}', '{$escaped_title}', '{$thumbnailUrl}')\" title=\"{$favorite_title}\">{$favorite_text}</span>";
 }
 
 // 動画表示用のHTMLを生成
@@ -768,7 +856,13 @@ function filterVideos($index, $queryParams) {
     $normalize = function ($text) {
         return mb_strtolower(mb_convert_kana(kan2num((string)$text), "Hc"));
     };
-    $normalizedWords = array_map($normalize, $words);
+    // 各単語の検索候補(ローマ字のみの単語は、ひらがなに変換した語も候補にする)
+    $normalizedWords = array_map(function ($word) use ($normalize) {
+        $candidates = [$normalize($word)];
+        $kana = romaji2hiragana($word);
+        if ($kana !== null && $kana !== '') $candidates[] = $normalize($kana);
+        return array_unique($candidates);
+    }, $words);
     $useTitle = isset($queryParams['title']) && $queryParams['title'] === "1";
     $useExpl = isset($queryParams['expl']) && $queryParams['expl'] === "1";
     $useAuthor = isset($queryParams['author']) && $queryParams['author'] === "1";
@@ -784,12 +878,14 @@ function filterVideos($index, $queryParams) {
             if ($useAuthor) $haystacks[] = $normalize($data['channelTitle'] ?? '');
             if ($useTag) $haystacks[] = $normalize(implode(",", $data['tags'] ?? []));
         }
-        foreach ($normalizedWords as $word) {
+        foreach ($normalizedWords as $candidates) {
             $found = false;
             foreach ($haystacks as $haystack) {
-                if (false !== strpos($haystack, $word)) {
-                    $found = true;
-                    break;
+                foreach ($candidates as $word) {
+                    if (false !== strpos($haystack, $word)) {
+                        $found = true;
+                        break 2;
+                    }
                 }
             }
             if ($found) continue;
