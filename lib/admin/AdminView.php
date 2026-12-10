@@ -34,6 +34,7 @@ class AdminView {
 
     /** 動画IDから視聴ページのURL。ニコニコ動画のIDは sm / so / nm、bilibili のIDは BV で始まる */
     public static function videoUrl(string $videoId): string {
+        if (preg_match('#^mylist/(\d+)$#', $videoId, $m)) return 'https://www.nicovideo.jp/mylist/' . $m[1];
         if (preg_match('/^(sm|so|nm)\d+$/', $videoId)) return 'https://www.nicovideo.jp/watch/' . $videoId;
         if (preg_match('/^BV[0-9A-Za-z]{10}$/', $videoId)) return 'https://www.bilibili.com/video/' . $videoId;
         return 'https://www.youtube.com/watch?v=' . $videoId;

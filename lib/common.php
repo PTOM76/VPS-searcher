@@ -5,6 +5,7 @@ require_once __DIR__ . '/error_handler.php';
 require_once __DIR__ . '/YoutubeVideo.php';
 require_once __DIR__ . '/NicoVideo.php';
 require_once __DIR__ . '/BiliVideo.php';
+require_once __DIR__ . '/NicoMylist.php';
 require_once __DIR__ . '/ThumbText.php';
 
 /**
@@ -40,6 +41,17 @@ function refreshPlaylists(bool $full = false): void {
         // 通常更新は1ページ目の未登録分だけ。全ページ×全動画で videos API を叩くと重く、quota も尽きる
         else addPlaylist($id, $data['type'], false, true);
     }
+
+    // ニコニコ動画のマイリストは、未登録の動画だけ取り込む
+    $mylists = file_exists(FilePaths::NC_MYLISTS_JSON) ? (json_decode(file_get_contents(FilePaths::NC_MYLISTS_JSON), true) ?: []) : [];
+    foreach ($mylists as $id => $data) {
+        try {
+            NicoMylist::add((string)$id, $data['type']);
+        } catch (RuntimeException $e) {
+            // 1つのマイリストの取得に失敗しても、ほかの更新は続ける
+            ErrorHandler::log($e->getMessage());
+        }
+    }
 }
 
 /**
@@ -68,7 +80,9 @@ function handleFileUpdates() {
  * URL種別の判定
  */
 function getUrlType($url) {
-    if (false !== strpos($url, 'list=') || strpos($url, 'PL') === 0) {
+    if (NicoMylist::matches($url)) {
+        return "nicomylist";
+    } else if (false !== strpos($url, 'list=') || strpos($url, 'PL') === 0) {
         return "playlist";
     } else if (NicoVideo::matches($url)) {
         return "nicovideo";
@@ -113,6 +127,10 @@ function handlePublicPost($url, $url_type, $lang) {
             $prefix = "pl_";
             $id = preg_match('/[?&]list=([A-Za-z0-9_-]+)/', $url, $m) ? $m[1] : (preg_match('/^(PL[A-Za-z0-9_-]+)$/', trim($url), $m) ? $m[1] : null);
             break;
+        case "nicomylist":
+            $prefix = "ml_";
+            $id = NicoMylist::parseId($url);
+            break;
         case "nicovideo":
             $prefix = "nc_";
             $id = NicoVideo::parseId($url);
@@ -138,13 +156,13 @@ function handlePublicPost($url, $url_type, $lang) {
     FilePaths::ensureDirectoryExists(FilePaths::QUEUE_DIR);
     file_put_contents(FilePaths::QUEUE_DIR . $prefix . $id . ".txt",
         "ID: {$id}\nURL: " . $oneLine($url) . "\nType: " . $oneLine($_POST['t'] ?? ''));
-    $notice .= $lang[$url_type === "playlist" ? 'sended_pl' : 'sended_vd'];
+    $notice .= $lang[in_array($url_type, ["playlist", "nicomylist"], true) ? 'sended_pl' : 'sended_vd'];
 }
 
 /**
  * 管理者として再生リスト・動画を登録する。管理画面からも呼ぶ
  *
- * @param string $url 再生リスト / YouTube / ニコニコ動画 / bilibili のURL
+ * @param string $url 再生リスト / YouTube / ニコニコ動画 / ニコニコ動画のマイリスト / bilibili のURL
  * @param string $type vps | material
  * @return bool 登録できたら true
  */
@@ -154,6 +172,12 @@ function addAdminEntry(string $url, string $type): bool {
             $playlistId = preg_replace(UrlPatterns::PLAYLIST_ID, '$1', $url);
             addJsonEntry(FilePaths::PLAYLISTS_JSON, $playlistId, $type);
             addPlaylist($playlistId, $type);
+            return true;
+
+        case "nicomylist":
+            $mylistId = NicoMylist::parseId($url);
+            if ($mylistId === null || NicoMylist::add($mylistId, $type) === null) return false;
+            addJsonEntry(FilePaths::NC_MYLISTS_JSON, $mylistId, $type);
             return true;
 
         case "nicovideo":
