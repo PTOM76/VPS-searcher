@@ -10,4 +10,4 @@ respond(200, ['endpoints' => [
     'GET /api/channels' => '投稿者の一覧を取得する。パラメータ: page, per_page',
     'GET /api/tags' => 'タグの一覧を取得する。パラメータ: page, per_page',
     'GET /api/stats' => '全体の件数を取得する',
-], 'docs' => '/api/docs', 'openapi' => '/api/openapi.json']);
+], 'docs' => '/api/docs', 'openapi' => '/api/openapi']);
