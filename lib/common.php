@@ -388,7 +388,7 @@ function renderHtmlHead($title, $useLang = "ja", $isMatrix = false) {
         ?>
 
         <script src="<?php echo $pathPrefix; ?>darkmode.js"></script>
-        <script src="<?php echo $pathPrefix; ?>main.js"></script>
+        <script src="<?php echo $pathPrefix; ?>main.js?v=<?php echo filemtime(__DIR__ . '/../main.js'); ?>"></script>
         <link rel="stylesheet" type="text/css" href="<?php echo $pathPrefix; ?>main.css?v=<?php echo filemtime(__DIR__ . '/../main.css'); ?>" />
         <script>
             window.isLoggedIn = <?php echo $currentUser ? 'true' : 'false'; ?>;
