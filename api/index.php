@@ -3,6 +3,7 @@
 // 動画検索の REST API (読み取り専用)
 //   GET /api/videos       検索。パラメータはサイトの検索と同じ。page と per_page でページを指定する
 //   GET /api/videos/{id}  動画1件
+// /api/videos は .htaccess で index.php?path=videos に書き換える (/api/index.php/videos でも呼び出せる)
 chdir(__DIR__ . '/..');
 require_once 'config.ini.php';
 require_once 'lib/common.php';
@@ -40,7 +41,15 @@ if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
     respond(405, ['error' => 'Method Not Allowed']);
 }
 
-$path = array_values(array_filter(explode('/', $_SERVER['PATH_INFO'] ?? ''), 'strlen'));
+$path = array_values(array_filter(explode('/', (string)($_GET['path'] ?? $_SERVER['PATH_INFO'] ?? '')), 'strlen'));
+
+// GET /api/ は使える API の一覧を返す
+if (count($path) === 0) {
+    respond(200, ['endpoints' => [
+        'GET /api/videos' => 'Search videos. Parameters: q, method, title, expl, author, tag, t, sort, status, deleted, page, per_page',
+        'GET /api/videos/{id}' => 'Get a video',
+    ]]);
+}
 
 // GET /api/videos/{id}
 if (count($path) === 2 && $path[0] === 'videos') {
