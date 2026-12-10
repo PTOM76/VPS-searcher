@@ -46,6 +46,31 @@ class Duplicates {
         return self::onlyDuplicates($groups);
     }
 
+    /**
+     * 複数の一致の結果をまとめる。どれかの一致でつながる動画を1つのグループにする
+     *
+     * @param array<int, string[]> ...$groupLists titleGroups() や thumbGroups() の結果
+     * @return array<int, string[]>
+     */
+    public static function mergeGroups(array ...$groupLists): array {
+        $parent = [];
+        $find = function ($id) use (&$parent, &$find) {
+            if ($parent[$id] === $id) return $id;
+            return $parent[$id] = $find($parent[$id]);
+        };
+        foreach ($groupLists as $groups) {
+            foreach ($groups as $ids) {
+                foreach ($ids as $id) if (!isset($parent[$id])) $parent[$id] = $id;
+                $root = $find($ids[0]);
+                foreach ($ids as $id) $parent[$find($id)] = $root;
+            }
+        }
+        $merged = [];
+        foreach (array_keys($parent) as $id) $merged[$find($id)][] = (string)$id;
+        // まとめた組を「問題なし」にした場合も除く
+        return self::onlyDuplicates($merged);
+    }
+
     /** グループの識別子。並び順によらず同じ値になる */
     public static function groupKey(array $ids): string {
         sort($ids, SORT_STRING);

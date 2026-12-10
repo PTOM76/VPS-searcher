@@ -36,7 +36,9 @@ if (AdminAuth::isAdmin() && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $_SESSION['admin_flash'] = $adminText['failed'] . ': ' . $e->getMessage();
     }
     // 再読み込みで同じ操作が二重に走らないよう、結果を持って GET に戻す
-    header('Location: ./?tab=' . $tab);
+    // 重複タブの表示のしかた (mode) も引き継ぐ
+    $mode = preg_match('/^[a-z]+$/', (string)($_GET['mode'] ?? '')) === 1 ? '&mode=' . $_GET['mode'] : '';
+    header('Location: ./?tab=' . $tab . $mode);
     exit;
 }
 

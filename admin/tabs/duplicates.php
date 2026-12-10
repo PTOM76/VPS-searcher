@@ -5,10 +5,17 @@ if (!defined('ADMIN_TABS')) exit;
 // タイトルやサムネイルが一致する動画の確認
 
 $videos = Duplicates::videos();
-$sections = [
-    'duplicate_title' => Duplicates::titleGroups($videos),
-    'duplicate_thumb' => Duplicates::thumbGroups($videos),
-];
+// 表示のしかた。separate: 分けて表示 / title: タイトルのみ / thumb: サムネイルのみ / merged: まとめて表示
+$modes = ['separate', 'title', 'thumb', 'merged'];
+$mode = in_array($_GET['mode'] ?? '', $modes, true) ? $_GET['mode'] : 'separate';
+$titleGroups = $mode === 'thumb' ? [] : Duplicates::titleGroups($videos);
+$thumbGroups = $mode === 'title' ? [] : Duplicates::thumbGroups($videos);
+switch ($mode) {
+    case 'title': $sections = ['duplicate_title' => $titleGroups]; break;
+    case 'thumb': $sections = ['duplicate_thumb' => $thumbGroups]; break;
+    case 'merged': $sections = ['duplicate_merged' => Duplicates::mergeGroups($titleGroups, $thumbGroups)]; break;
+    default: $sections = ['duplicate_title' => $titleGroups, 'duplicate_thumb' => $thumbGroups]; break;
+}
 
 $thumbnailUrl = function (string $id, array $data): string {
     if (($data['is_nicovideo'] ?? false) === true || ($data['is_bilibili'] ?? false) === true) return '../cache/thumb/' . rawurlencode($id) . '.jpg';
@@ -21,6 +28,13 @@ $embedUrl = function (string $id, array $data): string {
 };
 ?>
 <p><?php echo $adminText['duplicate_help']; ?></p>
+
+<form method="GET" class="duplicate-mode">
+    <input type="hidden" name="tab" value="duplicates">
+    <?php foreach ($modes as $value): ?>
+        <label><input type="radio" name="mode" value="<?php echo $value; ?>" <?php echo $value === $mode ? 'checked' : ''; ?> onchange="this.form.submit()"> <?php echo $adminText['duplicate_mode_' . $value]; ?></label>
+    <?php endforeach; ?>
+</form>
 
 <p>
     <?php if (Duplicates::isGdAvailable()): ?>
