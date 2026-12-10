@@ -1,0 +1,60 @@
+<?php
+chdir(__DIR__ . '/..');
+require_once 'config.ini.php';
+require_once 'lib/common.php';
+
+header('Content-Type: application/json; charset=utf-8');
+header('Access-Control-Allow-Origin: *');
+
+function respond($status, $body) {
+    http_response_code($status);
+    echo json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
+    header('Allow: GET');
+    respond(405, ['error' => 'Method Not Allowed']);
+}
+
+function videoResource($id, $data) {
+    $id = (string)$id;
+    $isNico = ($data['is_nicovideo'] ?? false) === true;
+    return [
+        'id' => $id,
+        'url' => $isNico ? 'https://www.nicovideo.jp/watch/' . $id : 'https://youtu.be/' . $id,
+        'title' => $data['title'] ?? '',
+        'description' => $data['description'] ?? '',
+        'channelId' => $data['channelId'] ?? '',
+        'channelTitle' => $data['channelTitle'] ?? '',
+        'publishedAt' => is_numeric($data['publishedAt'] ?? null) ? (int)$data['publishedAt'] : null,
+        'view' => (int)($data['view'] ?? 0),
+        'like' => (int)($data['like'] ?? 0),
+        'tags' => $data['tags'] ?? [],
+        'type' => $data['type'] ?? '',
+        'status' => $data['status'] ?? null,
+    ];
+}
+
+// サイトの検索で既定で表示される動画 (削除済み・非公開を除く)
+function visibleVideos() {
+    $queryParams = ['q' => '', 'sort' => 'recent'];
+    return filterVideos(loadAndSortIndex($queryParams), $queryParams);
+}
+
+// 一覧を page と per_page で切り出して返す。$map を渡すと、切り出した分だけ (キー, 値) を変換する
+function respondPaged($rows, $map = null) {
+    $page = max(1, (int)($_GET['page'] ?? 1));
+    $perPage = min(100, max(1, (int)($_GET['per_page'] ?? MAX_VIEW)));
+    $items = [];
+    foreach (array_slice($rows, ($page - 1) * $perPage, $perPage, true) as $key => $row) {
+        $items[] = $map ? $map($key, $row) : $row;
+    }
+    respond(200, [
+        'page' => $page,
+        'per_page' => $perPage,
+        'total' => count($rows),
+        'total_pages' => (int)ceil(count($rows) / $perPage),
+        'items' => $items,
+    ]);
+}

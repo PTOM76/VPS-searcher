@@ -1,5 +1,8 @@
 DirectoryIndex index.php
 
 RewriteEngine On
+RewriteRule ^videos/([^/]+)/?$ videos.php?id=$1 [L,QSA]
+RewriteRule ^(videos|channels|tags|stats|docs)/?$ $1.php [L,QSA]
+RewriteRule ^(lib)\.php$ index.php?not_found=1 [L]
 RewriteCond %{REQUEST_FILENAME} !-f
-RewriteRule ^(.*)$ index.php?path=$1 [L,QSA]
+RewriteRule ^.+$ index.php?not_found=1 [L]

@@ -1,0 +1,515 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "VPS Searcher API",
+    "version": "1.0.0",
+    "description": "ボ対検索ツールAPI (読み取り専用)"
+  },
+  "servers": [
+    {
+      "url": "."
+    }
+  ],
+  "paths": {
+    "/videos": {
+      "get": {
+        "summary": "動画を検索する",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "検索語。空白で区切ると複数の単語、\"\" で囲むと1つの単語として扱う。ローマ字はひらがなでも検索する",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "method",
+            "in": "query",
+            "description": "複数の単語の扱い。and: すべて含む / or: いずれかを含む",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "and",
+                "or"
+              ],
+              "default": "and"
+            }
+          },
+          {
+            "name": "title",
+            "in": "query",
+            "description": "タイトルを検索対象にする",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ],
+              "default": "1"
+            }
+          },
+          {
+            "name": "expl",
+            "in": "query",
+            "description": "説明文を検索対象にする",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ],
+              "default": "0"
+            }
+          },
+          {
+            "name": "author",
+            "in": "query",
+            "description": "投稿者を検索対象にする",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ],
+              "default": "0"
+            }
+          },
+          {
+            "name": "tag",
+            "in": "query",
+            "description": "タグを検索対象にする",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ],
+              "default": "0"
+            }
+          },
+          {
+            "name": "t",
+            "in": "query",
+            "description": "種類",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "vps",
+                "material"
+              ],
+              "default": "all"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "並び順",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "recent",
+                "ancient",
+                "most_view",
+                "worst_view",
+                "most_like",
+                "word",
+                "word_desc",
+                "random"
+              ],
+              "default": "recent"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "公開状態。未指定時はすべて",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "public",
+                "unlisted"
+              ]
+            }
+          },
+          {
+            "name": "deleted",
+            "in": "query",
+            "description": "削除済み・非公開の動画を含める",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ],
+              "default": "0"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/page"
+          },
+          {
+            "$ref": "#/components/parameters/per_page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "検索結果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoList"
+                }
+              }
+            }
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          }
+        }
+      }
+    },
+    "/videos/{id}": {
+      "get": {
+        "summary": "動画を1件取得する",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "動画 ID (YouTube の動画 ID、またはニコニコ動画の sm〜)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "動画",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Video"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "動画が見つからない",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          }
+        }
+      }
+    },
+    "/channels": {
+      "get": {
+        "summary": "投稿者の一覧を取得する (動画数の多い順)",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/page"
+          },
+          {
+            "$ref": "#/components/parameters/per_page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "投稿者の一覧",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Page"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/Channel"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          }
+        }
+      }
+    },
+    "/tags": {
+      "get": {
+        "summary": "タグの一覧を取得する (動画数の多い順)",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/page"
+          },
+          {
+            "$ref": "#/components/parameters/per_page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "タグの一覧",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Page"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/Tag"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          }
+        }
+      }
+    },
+    "/stats": {
+      "get": {
+        "summary": "全体の件数を取得する",
+        "responses": {
+          "200": {
+            "description": "件数",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Stats"
+                }
+              }
+            }
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Video": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "dQw4w9WgXcQ"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "channelId": {
+            "type": "string"
+          },
+          "channelTitle": {
+            "type": "string"
+          },
+          "publishedAt": {
+            "type": "integer",
+            "nullable": true,
+            "description": "投稿日時 (UNIX 時間)"
+          },
+          "view": {
+            "type": "integer"
+          },
+          "like": {
+            "type": "integer"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "vps",
+              "material"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "public",
+              "unlisted",
+              null
+            ]
+          }
+        }
+      },
+      "Channel": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "チャンネル ID"
+          },
+          "title": {
+            "type": "string",
+            "description": "投稿者名"
+          },
+          "videos": {
+            "type": "integer",
+            "description": "動画数"
+          }
+        }
+      },
+      "Tag": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "videos": {
+            "type": "integer",
+            "description": "動画数"
+          }
+        }
+      },
+      "Stats": {
+        "type": "object",
+        "properties": {
+          "videos": {
+            "type": "integer",
+            "description": "動画数 (削除済み・非公開を除く)"
+          },
+          "types": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "種類 (vps、material) ごとの動画数"
+          },
+          "channels": {
+            "type": "integer",
+            "description": "投稿者数"
+          },
+          "updatedAt": {
+            "type": "integer",
+            "description": "データの最終更新日時 (UNIX 時間)"
+          }
+        }
+      },
+      "Page": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "integer"
+          },
+          "per_page": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer",
+            "description": "全体の件数"
+          },
+          "total_pages": {
+            "type": "integer"
+          }
+        }
+      },
+      "VideoList": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Page"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Video"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "responses": {
+      "MethodNotAllowed": {
+        "description": "GET 以外のメソッド",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
+    },
+    "parameters": {
+      "page": {
+        "name": "page",
+        "in": "query",
+        "description": "ページ番号",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 1
+        }
+      },
+      "per_page": {
+        "name": "per_page",
+        "in": "query",
+        "description": "1ページの件数",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 50
+        }
+      }
+    }
+  }
+}
