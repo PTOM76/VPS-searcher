@@ -4,6 +4,7 @@ require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/error_handler.php';
 require_once __DIR__ . '/YoutubeVideo.php';
 require_once __DIR__ . '/NicoVideo.php';
+require_once __DIR__ . '/BiliVideo.php';
 
 /**
  * アナリティクス処理
@@ -67,6 +68,8 @@ function getUrlType($url) {
         return "playlist";
     } else if (NicoVideo::matches($url)) {
         return "nicovideo";
+    } else if (BiliVideo::matches($url)) {
+        return "bilibili";
     } else {
         return "youtube";
     }
@@ -100,38 +103,44 @@ function handlePostRequests($lang) {
  */
 function handlePublicPost($url, $url_type, $lang) {
     global $notice;
-    
+
     switch ($url_type) {
         case "playlist":
-            $playlist_id = preg_replace(UrlPatterns::PLAYLIST_ID, '$1', $url);
-            FilePaths::ensureDirectoryExists(FilePaths::QUEUE_DIR);
-            file_put_contents(FilePaths::QUEUE_DIR . "pl_" . $playlist_id . ".txt", 
-                "ID: {$playlist_id}\nURL: " . $_POST['url'] . "\nType: " . $_POST['t']);
-            $notice .= $lang['sended_pl'];
+            $prefix = "pl_";
+            $id = preg_match('/[?&]list=([A-Za-z0-9_-]+)/', $url, $m) ? $m[1] : (preg_match('/^(PL[A-Za-z0-9_-]+)$/', trim($url), $m) ? $m[1] : null);
             break;
-            
         case "nicovideo":
-            $video_id = NicoVideo::parseId($url);
-            FilePaths::ensureDirectoryExists(FilePaths::QUEUE_DIR);
-            file_put_contents(FilePaths::QUEUE_DIR . "nc_" . $video_id . ".txt", 
-                "ID: {$video_id}\nURL: " . $_POST['url'] . "\nType: " . $_POST['t']);
-            $notice .= $lang['sended_vd'];
+            $prefix = "nc_";
+            $id = NicoVideo::parseId($url);
             break;
-            
-        case "youtube":
-            $video_id = preg_replace(UrlPatterns::YOUTUBE_ID, '$1', $url);
-            FilePaths::ensureDirectoryExists(FilePaths::QUEUE_DIR);
-            file_put_contents(FilePaths::QUEUE_DIR . "yt_" . $video_id . ".txt", 
-                "ID: {$video_id}\nURL: " . $_POST['url'] . "\nType: " . $_POST['t']);
-            $notice .= $lang['sended_vd'];
+        case "bilibili":
+            $prefix = "bl_";
+            $id = BiliVideo::parseId($url);
+            break;
+        default:
+            $prefix = "yt_";
+            $id = YoutubeVideo::parseId($url);
             break;
     }
+
+    // ID はファイル名になるため、取り出せた ID の形でなければ受け付けない (../ 等でディレクトリの外に書かせない)
+    if ($id === null || preg_match('/^[A-Za-z0-9_-]{1,64}$/', $id) !== 1) {
+        $notice .= $lang['error_occurred'];
+        return;
+    }
+
+    // 改行を入れて項目を偽装させない
+    $oneLine = function ($text) { return str_replace(["\r", "\n"], ' ', (string)$text); };
+    FilePaths::ensureDirectoryExists(FilePaths::QUEUE_DIR);
+    file_put_contents(FilePaths::QUEUE_DIR . $prefix . $id . ".txt",
+        "ID: {$id}\nURL: " . $oneLine($url) . "\nType: " . $oneLine($_POST['t'] ?? ''));
+    $notice .= $lang[$url_type === "playlist" ? 'sended_pl' : 'sended_vd'];
 }
 
 /**
  * 管理者として再生リスト・動画を登録する。管理画面からも呼ぶ
  *
- * @param string $url 再生リスト / YouTube / ニコニコ動画 のURL
+ * @param string $url 再生リスト / YouTube / ニコニコ動画 / bilibili のURL
  * @param string $type vps | material
  * @return bool 登録できたら true
  */
@@ -147,6 +156,13 @@ function addAdminEntry(string $url, string $type): bool {
             $videoId = NicoVideo::parseId($url);
             if ($videoId === null || !NicoVideo::add($videoId, $type)) return false;
             addJsonEntry(FilePaths::NC_VIDEOS_JSON, $videoId, $type);
+            return true;
+
+        case "bilibili":
+            $videoId = BiliVideo::parseId($url);
+            $bvid = $videoId === null ? null : BiliVideo::add($videoId, $type);
+            if ($bvid === null) return false;
+            addJsonEntry(FilePaths::BL_VIDEOS_JSON, $bvid, $type);
             return true;
 
         case "youtube":
@@ -181,7 +197,7 @@ function handleReport($postData, $lang) {
 
     FilePaths::ensureDirectoryExists(FilePaths::REPORT_DIR);
     file_put_contents(FilePaths::REPORT_DIR . $postData['id'] . "-" . time() . ".txt", 
-        "ID: {$id}\nURL: https://youtu.be/{$id}\nType: " . $postData['t'] . 
+        "ID: {$id}\nURL: https://youtu.be/{$id}\nType: " . str_replace(["\r", "\n"], ' ', (string)($postData['t'] ?? '')) . 
         "\nReason: " . (isset($postData['reason']) ? $postData['reason'] : 'none'));
     $notice .= $lang['reported_video'];
 }
@@ -531,7 +547,8 @@ function generateVideoHtml($id, $data, $lang, $currentUser) {
     $view_str = number_format($data['view']);
     
     // お気に入りボタンのHTML
-    $thumbnail_url = isset($data['is_nicovideo']) && $data['is_nicovideo'] === true 
+    $isCachedThumb = ($data['is_nicovideo'] ?? false) === true || ($data['is_bilibili'] ?? false) === true;
+    $thumbnail_url = $isCachedThumb
         ? "./cache/thumb/{$id}.jpg" 
         : "https://i.ytimg.com/vi/{$id}/hqdefault.jpg";
     
@@ -539,9 +556,36 @@ function generateVideoHtml($id, $data, $lang, $currentUser) {
     
     if (isset($data['is_nicovideo']) && $data['is_nicovideo'] === true) {
         return generateNicovideoHtml($id, $data, $title, $channelTitle, $description, $view_str, $ago, $favorite_button_html, $lang);
+    } else if (($data['is_bilibili'] ?? false) === true) {
+        return generateBilibiliHtml($id, $data, $title, $channelTitle, $description, $view_str, $ago, $favorite_button_html, $lang);
     } else {
         return generateYoutubeHtml($id, $data, $title, $channelTitle, $description, $view_str, $ago, $favorite_button_html, $lang);
     }
+}
+
+/**
+ * bilibili のHTML生成
+ */
+function generateBilibiliHtml($id, $data, $title, $channelTitle, $description, $view_str, $ago, $favorite_button_html, $lang) {
+    $channelId = htmlspecialchars($data['channelId'], ENT_QUOTES);
+    return <<<EOD
+    <div style="clear:both;">
+        <div id="content_{$id}" style="float:left;margin-right:8px;">
+            <a href="javascript:onClickThumbBL('{$id}');"><img id="{$id}" loading="lazy" data-src="./cache/thumb/{$id}.jpg" width="320px" height="180px" style="width:320px;height:180px;object-fit:cover;" /></a>
+        </div>
+        <div>
+            <span style="font-size:18px;"><a target="_blank" class="plain" href="https://www.bilibili.com/video/{$id}">{$title}</a> {$favorite_button_html}</span><br />
+            <span style="font-size:11px;">{$view_str} {$lang['view']}・{$ago}</span>
+            <br />
+            <span style="font-size:15px;"><a class="plain" href="https://space.bilibili.com/{$channelId}">{$channelTitle}</a></span>
+            <br />
+            <span style="font-size:11px;">{$description}</span>
+            <br />
+            <span style="font-size:12px;"><a href="./?report&id={$id}&is_bilibili=true">{$lang['report']}</a> |
+            <a href="javascript:navigator.clipboard.writeText('https://www.bilibili.com/video/{$id}');">URL{$lang['copy']}</a></span>
+        </div>
+    </div>
+    EOD;
 }
 
 /**
@@ -1045,7 +1089,7 @@ function generateMatrixVideoHtml($id, $data, $lang, $isMatrix = false) {
         return <<<EOD
         <div class="matrix_box">
             <span id="content_{$id}" style="margin-right:8px;">
-                <a href="javascript:onClickThumbNC('{$id}');"><img id="{$id}" loading="lazy" data-src="./cache/thumb/{$id}.jpg" width="320px" height="180px" style="width:320px;height:180px;object-fit:cover;" /></a>
+                <a href="javascript:onClickThumbNC('{$id}');"><img id="{$id}" loading="lazy" data-src="{$pathPrefix}cache/thumb/{$id}.jpg" width="320px" height="180px" style="width:320px;height:180px;object-fit:cover;" /></a>
             </span>
             <br />
             <span>
@@ -1055,6 +1099,24 @@ function generateMatrixVideoHtml($id, $data, $lang, $isMatrix = false) {
                 <br />
                 <span style="font-size:12px;"><a href="{$pathPrefix}?report&id={$id}&is_nicovideo=true">{$lang['report']}</a> |
                 <a href="javascript:navigator.clipboard.writeText('https://www.nicovideo.jp/watch/{$id}');">URL{$lang['copy']}</a></span>
+            </span>
+        </div>
+        EOD;
+    } else if (($data['is_bilibili'] ?? false) === true) {
+        $channelId = htmlspecialchars($data['channelId'], ENT_QUOTES);
+        return <<<EOD
+        <div class="matrix_box">
+            <span id="content_{$id}" style="margin-right:8px;">
+                <a href="javascript:onClickThumbBL('{$id}');"><img id="{$id}" loading="lazy" data-src="{$pathPrefix}cache/thumb/{$id}.jpg" width="320px" height="180px" style="width:320px;height:180px;object-fit:cover;" /></a>
+            </span>
+            <br />
+            <span>
+                <span style="font-size:15px;"><a target="_blank" class="plain" href="https://www.bilibili.com/video/{$id}">{$title}</a></span><br />
+                <span style="font-size:12px;"><a class="plain" href="https://space.bilibili.com/{$channelId}">{$channelTitle}</a></span>
+                <span style="font-size:12px;">{$view_str} {$lang['view']}・{$ago}</span>
+                <br />
+                <span style="font-size:12px;"><a href="{$pathPrefix}?report&id={$id}&is_bilibili=true">{$lang['report']}</a> |
+                <a href="javascript:navigator.clipboard.writeText('https://www.bilibili.com/video/{$id}');">URL{$lang['copy']}</a></span>
             </span>
         </div>
         EOD;

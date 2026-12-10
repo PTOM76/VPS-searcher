@@ -200,6 +200,8 @@ class XmlGenerator {
             // 動画の実際のURL
             if (isset($data['is_nicovideo']) && $data['is_nicovideo']) {
                 $videoUrl = "https://www.nicovideo.jp/watch/{$id}";
+            } else if (isset($data['is_bilibili']) && $data['is_bilibili']) {
+                $videoUrl = "https://www.bilibili.com/video/{$id}";
             } else {
                 $videoUrl = "https://youtu.be/{$id}";
             }
@@ -293,6 +295,8 @@ class XmlGenerator {
             // 動画の実際のURL
             if (isset($data['is_nicovideo']) && $data['is_nicovideo']) {
                 $videoUrl = "https://www.nicovideo.jp/watch/{$id}";
+            } else if (isset($data['is_bilibili']) && $data['is_bilibili']) {
+                $videoUrl = "https://www.bilibili.com/video/{$id}";
             } else {
                 $videoUrl = "https://youtu.be/{$id}";
             }

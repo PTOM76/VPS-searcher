@@ -12,6 +12,11 @@ function onClickThumbNC($id) {
     document.getElementById("content_" + $id).appendChild($script);
 }
 
+// bilibili の埋め込み
+function onClickThumbBL($id) {
+    document.getElementById("content_" + $id).innerHTML = '<iframe width="320" height="180" src="https://player.bilibili.com/player.html?bvid=' + $id + '&autoplay=1" frameborder="0" allow="autoplay; fullscreen" allowfullscreen></iframe>';
+}
+
 // スマートフォンメニューの開閉
 function openSpMenu() {
     var menu = document.getElementById("menu_sp");

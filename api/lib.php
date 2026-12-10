@@ -17,12 +17,26 @@ if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
     respond(405, ['error' => 'Method Not Allowed']);
 }
 
+function videoPlatform($data) {
+    if (($data['is_nicovideo'] ?? false) === true) return 'nicovideo';
+    if (($data['is_bilibili'] ?? false) === true) return 'bilibili';
+    return 'youtube';
+}
+
+function videoUrl($id, $data) {
+    switch (videoPlatform($data)) {
+        case 'nicovideo': return 'https://www.nicovideo.jp/watch/' . $id;
+        case 'bilibili': return 'https://www.bilibili.com/video/' . $id;
+        default: return 'https://youtu.be/' . $id;
+    }
+}
+
 function videoResource($id, $data) {
     $id = (string)$id;
-    $isNico = ($data['is_nicovideo'] ?? false) === true;
     return [
         'id' => $id,
-        'url' => $isNico ? 'https://www.nicovideo.jp/watch/' . $id : 'https://youtu.be/' . $id,
+        'url' => videoUrl($id, $data),
+        'platform' => videoPlatform($data),
         'title' => $data['title'] ?? '',
         'description' => $data['description'] ?? '',
         'channelId' => $data['channelId'] ?? '',

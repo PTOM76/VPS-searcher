@@ -24,7 +24,7 @@ class AdminActions {
 
     public static function queue(): TextRecordDirectory {
         // キューのファイル名は投稿された URL から作られているので、区切り文字だけ弾いて広めに受ける
-        return new TextRecordDirectory(FilePaths::QUEUE_DIR, '#^(pl|nc|yt)_[^/\\\\]+\.txt$#');
+        return new TextRecordDirectory(FilePaths::QUEUE_DIR, '#^(pl|nc|yt|bl)_[^/\\\\]+\.txt$#');
     }
 
     /**

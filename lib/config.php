@@ -33,6 +33,7 @@ class FilePaths {
     const AI_INDEX_JSON = "data/ai_index.json";
     const PLAYLISTS_JSON = "data/playlists.json";
     const NC_VIDEOS_JSON = "data/nc_videos.json";
+    const BL_VIDEOS_JSON = "data/bl_videos.json";
     const YT_VIDEOS_JSON = "data/yt_videos.json";
     const BLACKLIST_JSON = "blacklist.json";
     const TIME_TXT = "time.txt";

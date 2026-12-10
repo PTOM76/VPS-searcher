@@ -1,8 +1,20 @@
 <?php
 // page/report.php
-$id = $_GET['id'];
+// id は HTML と URL に埋め込むため、動画IDの形でなければ受け付けない
+$id = (string)($_GET['id'] ?? '');
+if (preg_match('/^[A-Za-z0-9_-]{1,64}$/', $id) !== 1) {
+    echo '<p>' . htmlspecialchars($lang['error_occurred']) . '</p>';
+    return;
+}
+if (preg_match('/^(sm|so|nm)\d+$/', $id)) {
+    $embedUrl = "https://embed.nicovideo.jp/watch/{$id}";
+} else if (preg_match('/^BV[0-9A-Za-z]{10}$/', $id)) {
+    $embedUrl = "https://player.bilibili.com/player.html?bvid={$id}&autoplay=0";
+} else {
+    $embedUrl = "https://www.youtube.com/embed/{$id}";
+}
 echo <<<EOD
-    <iframe width="560" height="315" src="https://www.youtube.com/embed/{$id}" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
+    <iframe width="560" height="315" src="{$embedUrl}" title="Video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen" allowfullscreen></iframe>
     <p>報告内容を以下から選んでください。</p>
     <form action="./" method="POST">
     <input type="hidden" name="id" value="{$id}" />

@@ -15,6 +15,17 @@
             // 画像をiframeに置き換え
             imgElement.parentNode.replaceChild(iframe, imgElement);
             
+        } else if (/^BV[0-9A-Za-z]{10}$/.test(videoId)) {
+            // bilibili埋め込み
+            const iframe = document.createElement('iframe');
+            iframe.src = 'https://player.bilibili.com/player.html?bvid=' + videoId + '&autoplay=1';
+            iframe.width = imgElement.width || 320;
+            iframe.height = (imgElement.height || 180);
+            iframe.frameBorder = '0';
+            iframe.allowFullscreen = true;
+            iframe.allow = 'autoplay; fullscreen';
+            imgElement.parentNode.replaceChild(iframe, imgElement);
+
         } else if (videoId.startsWith('sm') || videoId.startsWith('so') || videoId.startsWith('nm')) {
             // ニコニコ動画埋め込み
             const iframe = document.createElement('iframe');

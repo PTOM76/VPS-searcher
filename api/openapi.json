@@ -178,7 +178,7 @@
             "name": "id",
             "in": "path",
             "required": true,
-            "description": "動画 ID (YouTube の動画 ID、またはニコニコ動画の sm〜)",
+            "description": "動画 ID (YouTube の動画 ID、ニコニコ動画の sm〜、bilibili の BV〜)",
             "schema": {
               "type": "string"
             }
@@ -330,6 +330,14 @@
           "url": {
             "type": "string",
             "format": "uri"
+          },
+          "platform": {
+            "type": "string",
+            "enum": [
+              "youtube",
+              "nicovideo",
+              "bilibili"
+            ]
           },
           "title": {
             "type": "string"
