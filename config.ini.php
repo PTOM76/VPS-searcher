@@ -6,6 +6,7 @@ define("MAX_VIEW", 50);
 
 // サイト設定
 define("SITE_REPOSITORY_URL", "https://github.com/PTOM76/VPS-searcher");
+define("SITE_AUTHOR_URL", "https://www.pitan76.net");
 define("SITE_AUTHOR", "Pitan");
 define("SITE_COPYRIGHT_YEARS", "2023-2026");
 

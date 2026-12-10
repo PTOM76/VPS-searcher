@@ -602,6 +602,7 @@ function renderFooter($lang, $useLang, $isMatrix = false) {
     $repositoryUrl = SITE_REPOSITORY_URL;
     $author = SITE_AUTHOR;
     $copyrightYears = SITE_COPYRIGHT_YEARS;
+    $authorUrl = SITE_AUTHOR_URL;
     
     echo <<<EOD
 <span style="font-size:12px;">{$lang['languages']}: 
@@ -612,7 +613,7 @@ function renderFooter($lang, $useLang, $isMatrix = false) {
 {$lang['data_note']}<br />
 {$lang['source']}: <a href="{$repositoryUrl}">{$lang['git_repository']}</a><br />
 <strong>XML/Feed:</strong> <a href="{$pathPrefix}sitemap.xml">Sitemap</a> | <a href="{$pathPrefix}rss.xml">RSS</a> | <a href="{$pathPrefix}feed.atom">Atom</a><br />
-Copyright {$copyrightYears} © {$author}.</span>
+Copyright {$copyrightYears} © <a href="{$authorUrl}">{$author}</a>.</span>
 EOD;
 }
 
