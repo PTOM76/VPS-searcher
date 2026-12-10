@@ -4,6 +4,7 @@
 require_once __DIR__ . '/TextRecordDirectory.php';
 require_once __DIR__ . '/Blacklist.php';
 require_once __DIR__ . '/Duplicates.php';
+require_once __DIR__ . '/YoutubeSearch.php';
 
 /**
  * 管理画面の POST 操作。どれも結果の文言 (管理画面の言語キーで引いたもの) を返す
@@ -47,6 +48,7 @@ class AdminActions {
             case 'queue_reject': return $this->result(self::queue()->delete($target), 'queue_rejected');
             case 'user_delete': return $this->deleteUser($target);
             case 'duplicate_hash_update': return $this->updateThumbHashes();
+            case 'debug_search': return $this->debugSearch(trim($target), (string)($post['order'] ?? 'date'), (string)($post['page_token'] ?? ''));
             case 'duplicate_ignore': return $this->result(Duplicates::ignore($target), 'duplicate_ignored');
         }
         return $this->text['failed'];
@@ -91,6 +93,19 @@ class AdminActions {
         $videos = Duplicates::videos();
         $done = Duplicates::updateHashes($videos);
         return sprintf($this->text['duplicate_hash_updated'], $done, Duplicates::countUnhashed($videos));
+    }
+
+    /**
+     * YouTube を検索し、結果をセッションに保存する。
+     * 登録ボタンを押したあとの再表示で API を呼び直さないよう、画面はセッションの結果を表示する
+     */
+    private function debugSearch(string $query, string $order, string $pageToken): string {
+        if ($query === '') return $this->text['failed'];
+        $result = YoutubeSearch::search($query, $order, $pageToken);
+        if ($result['error'] !== null) return $this->text['failed'] . ': ' . $result['error'];
+
+        $_SESSION['debug_search'] = ['query' => $query, 'order' => $order] + $result;
+        return sprintf($this->text['debug_searched'], count($result['items']));
     }
 
     /** 自分を消すと管理画面から締め出されるので、画面側で隠すだけでなくここでも止める */

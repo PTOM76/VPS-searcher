@@ -23,7 +23,10 @@ $adminText = $_adminLang[$useLang];
 $currentUser = Auth::getCurrentUser();
 
 const ADMIN_TABS = ['reports', 'blacklist', 'duplicates', 'data', 'users', 'stats'];
-$tab = in_array($_GET['tab'] ?? '', ADMIN_TABS, true) ? $_GET['tab'] : 'reports';
+// ?debug=1 のときだけ、試験的な機能のタブを出す
+$debug = ($_GET['debug'] ?? '') === '1';
+$tabs = $debug ? array_merge(ADMIN_TABS, ['debug']) : ADMIN_TABS;
+$tab = in_array($_GET['tab'] ?? '', $tabs, true) ? $_GET['tab'] : 'reports';
 
 if (AdminAuth::isAdmin() && $_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
@@ -38,7 +41,7 @@ if (AdminAuth::isAdmin() && $_SERVER['REQUEST_METHOD'] === 'POST') {
     // 再読み込みで同じ操作が二重に走らないよう、結果を持って GET に戻す
     // 重複タブの表示のしかた (mode) も引き継ぐ
     $mode = preg_match('/^[a-z]+$/', (string)($_GET['mode'] ?? '')) === 1 ? '&mode=' . $_GET['mode'] : '';
-    header('Location: ./?tab=' . $tab . $mode);
+    header('Location: ./?tab=' . $tab . $mode . ($debug ? '&debug=1' : ''));
     exit;
 }
 
@@ -63,12 +66,12 @@ renderHtmlHead($adminText['title'], $useLang, true);
     <p><a href="../?do=chreeid&amp;return=admin"><?php echo $adminText['login_chreeid']; ?></a></p>
 <?php else: ?>
     <p class="admin-tabs">
-        <?php foreach (ADMIN_TABS as $i => $name): ?>
+        <?php foreach ($tabs as $i => $name): ?>
             <?php echo $i > 0 ? ' | ' : ''; ?>
             <?php if ($name === $tab): ?>
                 <strong><?php echo $adminText['tab_' . $name]; ?></strong>
             <?php else: ?>
-                <a href="./?tab=<?php echo $name; ?>"><?php echo $adminText['tab_' . $name]; ?></a>
+                <a href="./?tab=<?php echo $name; ?><?php echo $debug ? '&amp;debug=1' : ''; ?>"><?php echo $adminText['tab_' . $name]; ?></a>
             <?php endif; ?>
         <?php endforeach; ?>
     </p>
