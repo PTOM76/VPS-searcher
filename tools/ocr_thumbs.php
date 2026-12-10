@@ -21,6 +21,8 @@ foreach (['mbstring', 'curl'] as $extension) {
 require_once 'config.ini.php';
 // config.ini.php はエラーを表示しない設定にするため、コマンドラインでは表示に戻す
 ini_set('display_errors', '1');
+// config.ini.php の実行時間の上限 (600秒) では途中で止まるため、上限をなくす
+set_time_limit(0);
 require_once 'lib/common.php';
 
 if (!ThumbText::isAvailable()) {
