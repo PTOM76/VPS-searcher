@@ -319,6 +319,31 @@ p#next_birth {
 		word-break: break-all;
 	}
 
+	/* 一覧表示: マトリックス表示が1列になったときと同じく、幅 320px の箱にサムネイルとその下に情報を並べる */
+	div.video-item {
+		width: 320px;
+		max-width: 100%;
+		margin: 3px 3px 16px 3px;
+	}
+
+	div.video-item div.video-thumb {
+		float: none !important;
+		margin: 0 0 4px 0 !important;
+	}
+
+	div.video-item div.video-thumb img,
+	div.video-item div.video-thumb iframe {
+		display: block;
+		width: 100% !important;
+		height: auto !important;
+		aspect-ratio: 16 / 9;
+	}
+
+	div.video-item span {
+		word-break: normal;
+		overflow-wrap: anywhere;
+	}
+
 }
 
 div#menu_sp {

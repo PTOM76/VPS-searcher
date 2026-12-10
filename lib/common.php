@@ -597,8 +597,8 @@ function generateVideoHtml($id, $data, $lang, $currentUser) {
 function generateBilibiliHtml($id, $data, $title, $channelTitle, $description, $view_str, $ago, $favorite_button_html, $lang) {
     $channelId = htmlspecialchars($data['channelId'], ENT_QUOTES);
     return <<<EOD
-    <div style="clear:both;">
-        <div id="content_{$id}" style="float:left;margin-right:8px;">
+    <div class="video-item" style="clear:both;">
+        <div id="content_{$id}" class="video-thumb" style="float:left;margin-right:8px;">
             <a href="javascript:onClickThumbBL('{$id}');"><img id="{$id}" loading="lazy" data-src="./cache/thumb/{$id}.jpg" width="320px" height="180px" style="width:320px;height:180px;object-fit:cover;" /></a>
         </div>
         <div>
@@ -621,8 +621,8 @@ function generateBilibiliHtml($id, $data, $title, $channelTitle, $description, $
  */
 function generateNicovideoHtml($id, $data, $title, $channelTitle, $description, $view_str, $ago, $favorite_button_html, $lang) {
     return <<<EOD
-    <div style="clear:both;">
-        <div id="content_{$id}" style="float:left;margin-right:8px;">
+    <div class="video-item" style="clear:both;">
+        <div id="content_{$id}" class="video-thumb" style="float:left;margin-right:8px;">
             <a href="javascript:onClickThumbNC('{$id}');"><img id="{$id}" loading="lazy" data-src="./cache/thumb/{$id}.jpg" width="320px" height="180px" style="width:320px;height:180px;object-fit:cover;" /></a>
         </div>
         <div>
@@ -645,8 +645,8 @@ function generateNicovideoHtml($id, $data, $title, $channelTitle, $description, 
  */
 function generateYoutubeHtml($id, $data, $title, $channelTitle, $description, $view_str, $ago, $favorite_button_html, $lang) {
     return <<<EOD
-    <div style="clear:both;">
-        <div id="content_{$id}" style="float:left;margin-right:8px;">
+    <div class="video-item" style="clear:both;">
+        <div id="content_{$id}" class="video-thumb" style="float:left;margin-right:8px;">
             <a href="javascript:onClickThumb('{$id}');"><img id="{$id}" loading="lazy" data-src="https://i.ytimg.com/vi/{$id}/hqdefault.jpg" width="320px" height="180px" style="width:320px;height:180px;object-fit:cover;" /></a>
         </div>
         <div>
