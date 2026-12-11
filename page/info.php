@@ -54,6 +54,7 @@
     <li><a href="https://w.atwiki.jp/vpsseries/" target="_blank">HIKAKINボイパ対決シリーズWiki</a></li>
     <li><a href="https://w.atwiki.jp/voicepercussionhkkn/" target="_blank">HIKAKIN Wiki - Vocal Percussion Showdown</a></li>
     <li><a href="https://vpedia.link/" target="_blank">Vpedia - ボイパ対決音MADの非公式データベース</a>
+    <li><a href="https://vpsdb.site/" target="_blank">vpsDB - ボ対データベース</a>
 </ul>
 
 <h3>Internal Links</h3>
